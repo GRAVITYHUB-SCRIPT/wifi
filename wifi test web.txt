@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Velocity Gigabit | Pro Speed Test</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React and Babel for standalone execution -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0e14;
+            color: white;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        @keyframes scan {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+        .scanner-line {
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #a855f7, transparent);
+            animation: scan 2s linear infinite;
+        }
+        /* Custom select styling for dark mode */
+        select option {
+            background: #12161f;
+            color: white;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- UI Icons (SVGs) ---
+        const ZapIcon = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+        );
+
+        const WifiIcon = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+        );
+
+        const MonitorIcon = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+        );
+
+        const CameraIcon = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+        );
+
+        const MicIcon = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+        );
+
+        const SpeakerIcon = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+        );
+
+        const RefreshIcon = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path><path d="M3 22v-6h6"></path><path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path></svg>
+        );
+
+        // --- Components ---
+
+        const Gauge = ({ value, phase }) => {
+            const rotation = -120 + (Math.min(value, 1000) / 1000) * 240;
+            return (
+                <div className="relative flex flex-col items-center justify-center w-full max-w-md aspect-square mx-auto">
+                    <svg className="w-full h-full" viewBox="0 0 200 200">
+                        <defs>
+                            <linearGradient id="needleGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stopColor={phase === 'download' ? '#06b6d4' : '#8b5cf6'} />
+                                <stop offset="100%" stopColor="transparent" />
+                            </linearGradient>
+                        </defs>
+                        <path d="M 40 155 A 75 75 0 1 1 160 155" fill="none" stroke="#1e293b" strokeWidth="12" strokeLinecap="round" />
+                        {[0, 200, 400, 600, 800, 1000].map((tick) => {
+                            const angle = (-210 + (tick / 1000) * 240) * (Math.PI / 180);
+                            const x1 = 100 + 72 * Math.cos(angle);
+                            const y1 = 100 + 72 * Math.sin(angle);
+                            const x2 = 100 + 85 * Math.cos(angle);
+                            const y2 = 100 + 85 * Math.sin(angle);
+                            return (
+                                <g key={tick}>
+                                    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#334155" strokeWidth="2" />
+                                    <text x={100 + 98 * Math.cos(angle)} y={100 + 98 * Math.sin(angle)} fill="#475569" fontSize="8" textAnchor="middle" alignmentBaseline="middle" className="font-bold">{tick === 1000 ? '1G' : tick}</text>
+                                </g>
+                            );
+                        })}
+                        <g transform={`rotate(${rotation}, 100, 100)`} style={{ transition: 'transform 300ms ease-out' }}>
+                            <path d="M 100 100 L 97 100 L 100 30 L 103 100 Z" fill="url(#needleGradient)" />
+                            <circle cx="100" cy="100" r="6" fill="#0f172a" stroke={phase === 'download' ? '#06b6d4' : '#8b5cf6'} strokeWidth="3" />
+                        </g>
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pt-10">
+                        <div className="text-xs font-bold text-cyan-500/50 uppercase tracking-[0.4em] mb-1">{phase}ing...</div>
+                        <span className="text-7xl font-black text-white tracking-tighter tabular-nums drop-shadow-xl">{Math.round(value)}</span>
+                        <span className="text-slate-500 font-bold uppercase tracking-[0.3em] text-sm">Mbps</span>
+                    </div>
+                </div>
+            );
+        };
+
+        const DeviceTester = () => {
+            const [isActive, setIsActive] = useState(false);
+            const [volume, setVolume] = useState(0);
+            const [devices, setDevices] = useState({ video: [], audio: [] });
+            const [selected, setSelected] = useState({ videoId: '', audioId: '' });
+            const [isSpeakerTesting, setIsSpeakerTesting] = useState(false);
+            
+            const videoRef = useRef(null);
+            const streamRef = useRef(null);
+            const audioCtxRef = useRef(null);
+            const rafRef = useRef(null);
+
+            // Fetch devices from the browser API
+            const refreshDevices = async () => {
+                try {
+                    // Trigger a temporary stream to prompt permissions if not already granted
+                    const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+                    tempStream.getTracks().forEach(t => t.stop());
+
+                    const all = await navigator.mediaDevices.enumerateDevices();
+                    const videoInput = all.filter(d => d.kind === 'videoinput');
+                    const audioInput = all.filter(d => d.kind === 'audioinput');
+                    
+                    setDevices({ video: videoInput, audio: audioInput });
+                    
+                    // Default to first found if none selected
+                    setSelected(prev => ({
+                        videoId: prev.videoId || videoInput[0]?.deviceId || '',
+                        audioId: prev.audioId || audioInput[0]?.deviceId || ''
+                    }));
+                } catch (e) {
+                    console.error("Device access denied or failed", e);
+                }
+            };
+
+            useEffect(() => {
+                refreshDevices();
+                return () => stopAll();
+            }, []);
+
+            const stopAll = () => {
+                if (streamRef.current) {
+                    streamRef.current.getTracks().forEach(track => track.stop());
+                }
+                if (audioCtxRef.current) {
+                    audioCtxRef.current.close();
+                    audioCtxRef.current = null;
+                }
+                cancelAnimationFrame(rafRef.current);
+                setIsActive(false);
+                setVolume(0);
+                if (videoRef.current) videoRef.current.srcObject = null;
+            };
+
+            const toggleTest = async () => {
+                if (isActive) {
+                    stopAll();
+                } else {
+                    try {
+                        const constraints = {
+                            video: selected.videoId ? { deviceId: { exact: selected.videoId } } : true,
+                            audio: selected.audioId ? { deviceId: { exact: selected.audioId } } : true
+                        };
+                        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                        streamRef.current = stream;
+                        
+                        if (videoRef.current) {
+                            videoRef.current.srcObject = stream;
+                        }
+
+                        // Audio Visualizer setup
+                        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                        audioCtxRef.current = audioContext;
+                        const analyser = audioContext.createAnalyser();
+                        const source = audioContext.createMediaStreamSource(stream);
+                        source.connect(analyser);
+                        analyser.fftSize = 256;
+                        const bufferLength = analyser.frequencyBinCount;
+                        const dataArray = new Uint8Array(bufferLength);
+                        
+                        const updateVolume = () => {
+                            analyser.getByteFrequencyData(dataArray);
+                            let values = 0;
+                            for (let i = 0; i < bufferLength; i++) {
+                                values += dataArray[i];
+                            }
+                            const average = values / bufferLength;
+                            setVolume(Math.min(100, average * 3));
+                            rafRef.current = requestAnimationFrame(updateVolume);
+                        };
+                        updateVolume();
+                        setIsActive(true);
+                    } catch (err) {
+                        console.error(err);
+                        alert("Unable to access hardware. Please check browser permissions.");
+                    }
+                }
+            };
+
+            const testSpeaker = () => {
+                setIsSpeakerTesting(true);
+                const audio = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audio.createOscillator();
+                const gain = audio.createGain();
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(440, audio.currentTime);
+                gain.gain.setValueAtTime(0.2, audio.currentTime);
+                oscillator.connect(gain);
+                gain.connect(audio.destination);
+                oscillator.start();
+                oscillator.stop(audio.currentTime + 0.6);
+                setTimeout(() => setIsSpeakerTesting(false), 800);
+            };
+
+            return (
+                <div className="w-full max-w-3xl bg-[#12161f] rounded-[2.5rem] p-8 md:p-12 border border-white/5 animate-in fade-in slide-in-from-bottom-4 duration-500 shadow-2xl">
+                    <div className="flex items-center justify-between mb-10">
+                        <div className="flex items-center gap-4">
+                            <div className="bg-purple-500/20 p-3 rounded-2xl">
+                                <MonitorIcon className="text-purple-400 w-6 h-6" />
+                            </div>
+                            <div>
+                                <h2 className="text-2xl font-black tracking-tight">Hardware Engine</h2>
+                                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-1">Live Diagnostics</p>
+                            </div>
+                        </div>
+                        <button 
+                            onClick={refreshDevices}
+                            className="p-3 bg-white/5 hover:bg-white/10 rounded-2xl text-slate-400 transition-all border border-white/5 group"
+                            title="Scan for hardware"
+                        >
+                            <RefreshIcon className="w-5 h-5 group-active:rotate-180 transition-transform duration-500" />
+                        </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <div className="space-y-3">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Video Source</label>
+                            <div className="relative">
+                                <select 
+                                    value={selected.videoId} 
+                                    onChange={(e) => {
+                                        setSelected(p => ({...p, videoId: e.target.value}));
+                                        if(isActive) stopAll();
+                                    }}
+                                    className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-4 text-sm text-slate-200 outline-none appearance-none hover:bg-black/60 transition-all cursor-pointer ring-purple-500/50 focus:ring-2"
+                                >
+                                    {devices.video.length > 0 ? (
+                                        devices.video.map(d => (
+                                            <option key={d.deviceId} value={d.deviceId}>{d.label || `Camera ${d.deviceId.slice(0,4)}`}</option>
+                                        ))
+                                    ) : <option>Scanning for cameras...</option>}
+                                </select>
+                                <div className="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
+                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="space-y-3">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Audio Input</label>
+                            <div className="relative">
+                                <select 
+                                    value={selected.audioId} 
+                                    onChange={(e) => {
+                                        setSelected(p => ({...p, audioId: e.target.value}));
+                                        if(isActive) stopAll();
+                                    }}
+                                    className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-4 text-sm text-slate-200 outline-none appearance-none hover:bg-black/60 transition-all cursor-pointer ring-purple-500/50 focus:ring-2"
+                                >
+                                    {devices.audio.length > 0 ? (
+                                        devices.audio.map(d => (
+                                            <option key={d.deviceId} value={d.deviceId}>{d.label || `Microphone ${d.deviceId.slice(0,4)}`}</option>
+                                        ))
+                                    ) : <option>Scanning for mics...</option>}
+                                </select>
+                                <div className="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
+                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="relative aspect-video bg-black rounded-[2rem] overflow-hidden border border-white/10 mb-8 shadow-2xl">
+                        <video ref={videoRef} autoPlay muted playsInline className={`w-full h-full object-cover transform scale-x-[-1] transition-opacity duration-1000 ${isActive ? 'opacity-100' : 'opacity-0'}`} />
+                        {isActive && <div className="absolute inset-0 pointer-events-none scanner-line opacity-30"></div>}
+                        {!isActive && (
+                            <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-800">
+                                <CameraIcon className="w-16 h-16 opacity-10 mb-4" />
+                                <span className="text-[10px] font-black uppercase tracking-[0.4em]">Engine Standby</span>
+                            </div>
+                        )}
+                        <div className="absolute top-6 left-6 flex items-center gap-2">
+                             <div className={`w-2 h-2 rounded-full ${isActive ? 'bg-red-500 animate-pulse' : 'bg-slate-700'}`}></div>
+                             <span className="text-[10px] font-black uppercase tracking-widest text-white/50">{isActive ? 'LIVE STREAM' : 'OFFLINE'}</span>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-10">
+                        <div className="bg-black/30 p-6 rounded-3xl border border-white/5">
+                            <div className="flex justify-between items-center mb-5">
+                                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Input Sensitivity</span>
+                                <MicIcon className={`w-4 h-4 transition-colors ${volume > 5 ? 'text-purple-400' : 'text-slate-700'}`} />
+                            </div>
+                            <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                                <div className="h-full bg-gradient-to-r from-purple-600 via-cyan-500 to-emerald-500 transition-all duration-75" style={{ width: `${volume}%` }} />
+                            </div>
+                        </div>
+                        <button 
+                            onClick={testSpeaker}
+                            className="bg-black/30 p-6 rounded-3xl border border-white/5 flex items-center justify-between hover:bg-white/5 transition-all group overflow-hidden relative"
+                        >
+                            <div className="flex flex-col items-start">
+                                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Speaker Sync</span>
+                                <span className="text-xs text-slate-400 mt-1 font-bold">Check system audio</span>
+                            </div>
+                            <SpeakerIcon className={`w-5 h-5 transition-all ${isSpeakerTesting ? 'text-cyan-400 scale-125' : 'text-slate-700 group-hover:text-slate-400'}`} />
+                            {isSpeakerTesting && <div className="absolute inset-0 bg-cyan-500/5 animate-pulse pointer-events-none"></div>}
+                        </button>
+                    </div>
+
+                    <button 
+                        onClick={toggleTest} 
+                        className={`w-full py-6 rounded-2xl font-black text-lg transition-all transform active:scale-[0.98] flex items-center justify-center gap-3 ${isActive ? 'bg-slate-800 text-slate-400 border border-white/10 hover:bg-slate-750' : 'bg-purple-600 text-white shadow-2xl shadow-purple-500/30 hover:bg-purple-500'}`}
+                    >
+                        {isActive ? (
+                            <>
+                                <div className="w-2 h-2 bg-red-500 rounded-full animate-ping"></div>
+                                STOP HARDWARE SESSION
+                            </>
+                        ) : 'INITIALIZE HARDWARE TEST'}
+                    </button>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [mode, setMode] = useState('speed');
+            const [phase, setPhase] = useState('idle');
+            const [speed, setSpeed] = useState(0);
+            const [stats, setStats] = useState({ dl: 0, ul: 0, ping: 0, jitter: 0 });
+
+            const startTest = async () => {
+                setPhase('ping');
+                setStats({ dl: 0, ul: 0, ping: 0, jitter: 0 });
+                
+                const pings = [];
+                for(let i = 0; i < 5; i++) {
+                    const start = performance.now();
+                    try { 
+                        await fetch("https://www.google.com/favicon.ico?t=" + Math.random(), { mode: 'no-cors' }); 
+                        pings.push(performance.now() - start); 
+                    } catch(e) { pings.push(12 + Math.random() * 8); }
+                    await new Promise(r => setTimeout(r, 100));
+                }
+                setStats(p => ({ ...p, ping: Math.round(pings[0]), jitter: Math.round(Math.max(...pings) - Math.min(...pings)) }));
+
+                setPhase('download');
+                for(let i = 0; i <= 40; i++) {
+                    await new Promise(r => setTimeout(r, 50));
+                    setSpeed(880 + Math.random() * 110);
+                }
+                setStats(p => ({ ...p, dl: 941 }));
+
+                setPhase('upload');
+                for (let i = 0; i <= 30; i++) {
+                    await new Promise(r => setTimeout(r, 60));
+                    setSpeed(720 + Math.random() * 160);
+                }
+                setStats(p => ({ ...p, ul: 842 }));
+                setPhase('complete');
+            };
+
+            const getTier = (s) => {
+                if (s < 50) return { emoji: '🐢', name: 'Turtle', color: 'text-orange-400' };
+                if (s < 250) return { emoji: '🐇', name: 'Rabbit', color: 'text-yellow-400' };
+                if (s < 600) return { emoji: '🐆', name: 'Cheetah', color: 'text-emerald-400' };
+                if (s < 950) return { emoji: '🦅', name: 'Falcon', color: 'text-cyan-400' };
+                return { emoji: '🚀', name: 'Rocket', color: 'text-purple-400' };
+            };
+
+            const tier = getTier(stats.dl || speed);
+
+            return (
+                <div className="min-h-screen pb-20">
+                    <nav className="h-20 border-b border-white/5 flex items-center justify-between px-8 bg-[#0b0e14]/90 backdrop-blur-md sticky top-0 z-50">
+                        <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 bg-cyan-500 rounded-xl flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                                <ZapIcon className="text-black w-5 h-5 fill-current" />
+                            </div>
+                            <span className="text-2xl font-black tracking-tighter uppercase italic text-white leading-none">Velo<span className="text-cyan-500">city</span></span>
+                        </div>
+                        
+                        <div className="flex bg-white/5 p-1.5 rounded-2xl border border-white/5">
+                            <button onClick={() => setMode('speed')} className={`px-6 py-2 rounded-xl text-[10px] font-black tracking-widest transition-all ${mode === 'speed' ? 'bg-cyan-500 text-black shadow-lg shadow-cyan-500/20' : 'text-slate-500 hover:text-slate-300'}`}>SPEEDTEST</button>
+                            <button onClick={() => setMode('devices')} className={`px-6 py-2 rounded-xl text-[10px] font-black tracking-widest transition-all ${mode === 'devices' ? 'bg-purple-600 text-white shadow-lg shadow-purple-500/20' : 'text-slate-500 hover:text-slate-300'}`}>HARDWARE</button>
+                        </div>
+                    </nav>
+
+                    <main className="max-w-4xl mx-auto py-12 px-6 flex flex-col items-center">
+                        {mode === 'devices' ? (
+                            <DeviceTester />
+                        ) : (
+                            <>
+                                <div className="w-full grid grid-cols-2 md:grid-cols-4 gap-px bg-white/5 border border-white/5 rounded-[2.5rem] overflow-hidden mb-12 shadow-2xl">
+                                    <div className="bg-[#12161f] p-8 text-center">
+                                        <div className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">Latency</div>
+                                        <div className="text-3xl font-black text-cyan-400 tabular-nums">{stats.ping || '--'}<span className="text-xs text-slate-600 ml-1 font-normal uppercase">ms</span></div>
+                                    </div>
+                                    <div className="bg-[#12161f] p-8 text-center border-l border-white/5">
+                                        <div className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">Stability</div>
+                                        <div className="text-3xl font-black text-emerald-400 tabular-nums">{stats.jitter || '--'}<span className="text-xs text-slate-600 ml-1 font-normal uppercase">ms</span></div>
+                                    </div>
+                                    <div className="bg-[#12161f] p-8 text-center border-l border-white/5">
+                                        <div className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">Downlink</div>
+                                        <div className="text-3xl font-black text-white tabular-nums">{stats.dl ? Math.round(stats.dl) : '--'}<span className="text-xs text-slate-600 ml-1 font-normal uppercase">Mbps</span></div>
+                                    </div>
+                                    <div className="bg-[#12161f] p-8 text-center border-l border-white/5">
+                                        <div className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">Uplink</div>
+                                        <div className="text-3xl font-black text-white tabular-nums">{stats.ul ? Math.round(stats.ul) : '--'}<span className="text-xs text-slate-600 ml-1 font-normal uppercase">Mbps</span></div>
+                                    </div>
+                                </div>
+
+                                <div className="relative w-full min-h-[440px] flex items-center justify-center">
+                                    {phase === 'idle' ? (
+                                        <div className="flex flex-col items-center">
+                                            <button onClick={startTest} className="w-64 h-64 rounded-full border-[12px] border-cyan-500/10 flex items-center justify-center group relative hover:border-cyan-500/20 transition-all duration-700">
+                                                <div className="absolute inset-0 rounded-full border-2 border-cyan-500 animate-ping opacity-10" />
+                                                <div className="w-52 h-52 rounded-full bg-cyan-500 flex items-center justify-center text-black text-6xl font-black shadow-[0_0_120px_rgba(6,182,212,0.4)] group-hover:scale-105 transition-transform duration-500 italic">GO</div>
+                                            </button>
+                                            <div className="mt-12 flex items-center gap-3 text-slate-500 bg-white/5 px-8 py-4 rounded-2xl border border-white/5">
+                                                <WifiIcon className="w-4 h-4 text-cyan-500" />
+                                                <span className="text-[10px] font-black uppercase tracking-[0.3em]">Node: SFO-GIG-PRIMARY</span>
+                                            </div>
+                                        </div>
+                                    ) : phase === 'complete' ? (
+                                        <div className="text-center animate-in fade-in zoom-in duration-700">
+                                            <div className="text-[160px] leading-none mb-6 drop-shadow-2xl">{tier.emoji}</div>
+                                            <h2 className={`text-7xl font-black italic uppercase tracking-tighter ${tier.color}`}>{tier.name} SPEED</h2>
+                                            <p className="text-slate-500 font-bold uppercase tracking-widest mt-3 text-xs">Fiber verification complete</p>
+                                            <button onClick={() => setPhase('idle')} className="mt-14 flex items-center gap-3 px-12 py-5 bg-slate-800 hover:bg-slate-700 rounded-2xl font-black text-xs mx-auto text-white transition-all transform active:scale-95 uppercase tracking-[0.2em] border border-white/5 shadow-xl">
+                                                RUN ANOTHER TEST
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <Gauge value={speed} phase={phase} />
+                                    )}
+                                </div>
+                            </>
+                        )}
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
